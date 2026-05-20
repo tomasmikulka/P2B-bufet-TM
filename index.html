@@ -9,12 +9,14 @@ body {
   font-family: Arial, sans-serif;
   background: #f4f7fb;
 }
+
 h1 {
   text-align: center;
   background: #2a72d4;
   color: white;
   padding: 20px;
 }
+
 .container {
   width: 90%;
   max-width: 500px;
@@ -23,16 +25,37 @@ h1 {
   padding: 25px;
   border-radius: 12px;
 }
+
 .item {
   display: flex;
   justify-content: space-between;
   margin: 12px 0;
   font-size: 18px;
 }
+
 input[type="number"] {
   width: 70px;
   text-align: center;
 }
+
+input[type="text"],
+input[type="tel"] {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  margin-bottom: 18px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+  box-sizing: border-box;
+}
+
+label {
+  font-weight: bold;
+  display: block;
+  margin-top: 10px;
+}
+
 #celkem, #pocet {
   text-align: center;
   font-size: 22px;
@@ -40,6 +63,7 @@ input[type="number"] {
   font-weight: bold;
   color: #2a72d4;
 }
+
 button {
   width: 100%;
   padding: 15px;
@@ -51,6 +75,7 @@ button {
   border-radius: 10px;
   cursor: pointer;
 }
+
 button:hover {
   background: #e85a28;
 }
@@ -62,12 +87,47 @@ button:hover {
 <h1>SŠ Kostka – OBJEDNÁVKY BUFET</h1>
 
 <div class="container">
+
   <div id="items"></div>
 
   <div id="celkem">Celková cena: 0 Kč</div>
   <div id="pocet">Počet kusů: 0</div>
 
-  <button onclick="odeslatObjednavku()">ODESLAT OBJEDNÁVKU</button>
+
+  <!-- ===================================================== -->
+  <!-- NOVÁ VÝPLŇOVÁ POLE -->
+  <!-- Povinné pole: VAŠE JMÉNO -->
+  <!-- Povinné pole: TELEFON -->
+  <!-- ===================================================== -->
+
+  <label for="jmeno">
+    VAŠE JMÉNO (Příjmení Jméno):
+  </label>
+
+  <input
+    type="text"
+    id="jmeno"
+    placeholder="Novák Jan"
+    required
+  >
+
+  <label for="telefon">
+    TELEFON:
+  </label>
+
+  <input
+    type="tel"
+    id="telefon"
+    placeholder="+420 000 000 000"
+    pattern="^\+420\s\d{3}\s\d{3}\s\d{3}$"
+    required
+  >
+
+
+  <button onclick="odeslatObjednavku()">
+    ODESLAT OBJEDNÁVKU
+  </button>
+
 </div>
 
 <script>
@@ -78,28 +138,33 @@ let items = [];
 async function loadCSV() {
   try {
     const response = await fetch("data_bufet.csv?t=" + Date.now());
+
     if (!response.ok) {
       throw new Error("Soubor nebyl nalezen");
     }
 
     const text = await response.text();
+
     parseCSV(text);
     renderItems();
 
   } catch (err) {
+
     console.error(err);
     alert("Chyba načítání CSV.");
   }
 }
 
-// ✅ parsování CSV (přeskočení hlavičky)
+// ✅ parsování CSV
 function parseCSV(text) {
+
   items = [];
 
   const lines = text.split("\n");
 
-  // ⬇️ přeskočíme první řádek (hlavičku)
+  // přeskočení hlavičky
   for (let i = 1; i < lines.length; i++) {
+
     const line = lines[i].trim();
 
     if (!line) continue;
@@ -107,49 +172,66 @@ function parseCSV(text) {
     const [nazev, cena] = line.split(";");
 
     if (nazev && cena) {
+
       items.push({
         nazev: nazev.trim(),
         cena: parseFloat(cena.replace(",", ".")),
         mnozstvi: 0
       });
+
     }
   }
 }
 
-// ✅ vykreslení
+// ✅ vykreslení položek
 function renderItems() {
+
   const container = document.getElementById("items");
+
   container.innerHTML = "";
 
   items.forEach((item, index) => {
 
     const div = document.createElement("div");
+
     div.className = "item";
 
     div.innerHTML = `
       <span>${item.nazev} (${item.cena} Kč)</span>
-      <input type="number" min="0" value="0"
-        onchange="updateItem(${index}, this.value)">
+
+      <input
+        type="number"
+        min="0"
+        value="0"
+        onchange="updateItem(${index}, this.value)"
+      >
     `;
 
     container.appendChild(div);
+
   });
 }
 
 // ✅ změna množství
 function updateItem(index, value) {
+
   items[index].mnozstvi = parseInt(value) || 0;
+
   updateSummary();
 }
 
-// ✅ přepočet
+// ✅ přepočet souhrnu
 function updateSummary() {
+
   let celkem = 0;
   let pocet = 0;
 
   items.forEach(item => {
+
     celkem += item.cena * item.mnozstvi;
+
     pocet += item.mnozstvi;
+
   });
 
   document.getElementById("celkem").innerText =
@@ -159,25 +241,96 @@ function updateSummary() {
     "Počet kusů: " + pocet;
 }
 
-// ✅ odeslání
-function odeslatObjednavku() {
-  const objednavka = items
-    .filter(item => item.mnozstvi > 0)
-    .map(item => `${item.nazev}: ${item.mnozstvi} ks`);
 
-  if (objednavka.length === 0) {
-    alert("Nevybral jsi žádné položky!");
+// =====================================================
+// ✅ FUNKCE MAILTO
+// Otevře e-mailového klienta uživatele
+// a vytvoří objednávku do e-mailu
+// =====================================================
+
+function odeslatObjednavku() {
+
+  const jmeno = document.getElementById("jmeno").value.trim();
+
+  const telefon = document.getElementById("telefon").value.trim();
+
+  // kontrola jména
+  if (jmeno === "") {
+
+    alert("Vyplňte prosím jméno.");
+
     return;
   }
 
-  alert("Objednávka:\n\n" + objednavka.join("\n"));
+  // kontrola telefonu
+  const telefonRegex = /^\+420\s\d{3}\s\d{3}\s\d{3}$/;
+
+  if (!telefonRegex.test(telefon)) {
+
+    alert("Telefon zadejte ve formátu: +420 000 000 000");
+
+    return;
+  }
+
+  // filtrované objednané položky
+  const objednanePolozky = items.filter(item => item.mnozstvi > 0);
+
+  // kontrola objednávky
+  if (objednanePolozky.length === 0) {
+
+    alert("Nevybral jsi žádné položky!");
+
+    return;
+  }
+
+  let celkem = 0;
+  let pocet = 0;
+
+  // vytvoření textu objednávky
+  let textObjednavky = "";
+
+  objednanePolozky.forEach(item => {
+
+    const cenaPolozky = item.cena * item.mnozstvi;
+
+    celkem += cenaPolozky;
+
+    pocet += item.mnozstvi;
+
+    textObjednavky +=
+      `${item.nazev} - ${item.mnozstvi} ks - ${cenaPolozky.toFixed(2)} Kč\n`;
+
+  });
+
+  // text e-mailu
+  const predmet = "Objednávka bufet";
+
+  const zprava =
+`Nová objednávka z webu:
+
+Jméno: ${jmeno}
+Telefon: ${telefon}
+
+Objednané položky:
+${textObjednavky}
+
+Celkový počet kusů: ${pocet}
+
+Celková cena: ${celkem.toFixed(2)} Kč`;
+
+  // =====================================================
+  // ✅ MAILTO
+  // otevření e-mailového klienta
+  // =====================================================
+
+  window.location.href =
+    `mailto:mikulka.tomas@kostka-skola.cz?subject=${encodeURIComponent(predmet)}&body=${encodeURIComponent(zprava)}`;
 }
 
-// start
+// start aplikace
 loadCSV();
 
 </script>
 
 </body>
 </html>
-``
